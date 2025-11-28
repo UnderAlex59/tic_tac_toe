@@ -1,153 +1,14 @@
 import { useMemo, useState } from 'react'
 import './App.css'
-
-type Player = 'X' | 'O'
-type CellValue = Player | ''
-
-const emptyBoard: CellValue[] = Array(9).fill('')
-
-const winningLines: number[][] = [
-  [0, 1, 2],
-  [3, 4, 5],
-  [6, 7, 8],
-  [0, 3, 6],
-  [1, 4, 7],
-  [2, 5, 8],
-  [0, 4, 8],
-  [2, 4, 6],
-]
-
-const findWinner = (board: CellValue[]): Player | null => {
-  for (const [a, b, c] of winningLines) {
-    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-      return board[a] as Player
-    }
-  }
-  return null
-}
-
-const findWinningLine = (board: CellValue[]): number[] | null => {
-  for (const line of winningLines) {
-    const [a, b, c] = line
-    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-      return line
-    }
-  }
-  return null
-}
-
-const isDraw = (board: CellValue[]) => board.every((cell) => cell !== '')
-
-type RulesModalProps = {
-  open: boolean
-  onClose: () => void
-}
-
-type RuleVisualProps = {
-  title: string
-  highlight: number[]
-}
-
-type WinnerModalProps = {
-  winner: Player | null
-  onRestart: () => void
-}
-
-const RuleVisual = ({ title, highlight }: RuleVisualProps) => (
-  <div className="rule-visual">
-    <div className="rule-visual__title">{title}</div>
-    <div className="mini-visual-board" aria-hidden="true">
-      {Array.from({ length: 9 }).map((_, index) => (
-        <span
-          key={index}
-          className={`mini-cell ${highlight.includes(index) ? 'mini-cell--active' : ''}`}
-        >
-          {highlight.includes(index) ? 'X' : ''}
-        </span>
-      ))}
-    </div>
-  </div>
-)
-
-const RulesModal = ({ open, onClose }: RulesModalProps) => {
-  if (!open) return null
-
-  return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className="modal-card">
-        <div className="modal-header">
-          <div>
-            <p className="pill pill--soft">Напоминание</p>
-            <h3>Правила игры</h3>
-          </div>
-          <button
-            className="ghost-button"
-            aria-label="Закрыть правила"
-            onClick={onClose}
-          >
-            ×
-          </button>
-        </div>
-
-        <p className="muted">
-          Классика на одном экране: ставьте <strong>X</strong> и <strong>O</strong> по очереди,
-          собирайте линию из трёх и не отдавайте сопернику свободные клетки.
-        </p>
-
-        <ol className="rule-list">
-          <li>Игрок X ходит первым, затем игроки делают ходы по очереди.</li>
-          <li>Ставьте свой знак в любую свободную клетку поля 3 × 3.</li>
-          <li>Побеждает тот, кто первым соберёт линию из трёх символов: по вертикали, горизонтали или диагонали.</li>
-          <li>Если свободных клеток нет, а победителя нет — фиксируется ничья, можно начать новую партию.</li>
-        </ol>
-
-        <div className="rule-visuals">
-          <RuleVisual title="Линия по горизонтали" highlight={[0, 1, 2]} />
-          <RuleVisual title="Диагональ" highlight={[0, 4, 8]} />
-          <RuleVisual title="Линия по вертикали" highlight={[1, 4, 7]} />
-        </div>
-
-        <div className="modal-actions">
-          <button className="primary-button" onClick={onClose}>
-            Понятно
-          </button>
-          <button className="ghost-button" onClick={onClose}>
-            Закрыть
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-const WinnerModal = ({ winner, onRestart }: WinnerModalProps) => {
-  if (!winner) return null
-
-  const label = winner === 'X' ? 'Крестики' : 'Нолики'
-
-  return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className="modal-card winner-modal">
-        <p className="pill pill--soft">Есть победитель</p>
-        <h2 className="winner-title">
-          {label} <span>победили!</span>
-        </h2>
-        <p className="muted">
-          Перезагрузите поле и сыграйте ещё один раунд, чтобы подтвердить превосходство.
-        </p>
-        <div className="winner-modal__actions">
-          <button className="primary-button" onClick={onRestart}>
-            Начать новую игру
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
+import GameBoard from './components/GameBoard'
+import RulesModal from './components/RulesModal'
+import WinnerModal from './components/WinnerModal'
+import type { CellValue, Player } from './types'
+import { createEmptyBoard, findWinner, findWinningLine, isDraw } from './utils/gameLogic'
 
 function App() {
   const [view, setView] = useState<'menu' | 'game'>('menu')
-  const [board, setBoard] = useState<CellValue[]>(emptyBoard)
+  const [board, setBoard] = useState<CellValue[]>(createEmptyBoard())
   const [currentPlayer, setCurrentPlayer] = useState<Player>('X')
   const [winner, setWinner] = useState<Player | 'draw' | null>(null)
   const [showRules, setShowRules] = useState(false)
@@ -159,16 +20,16 @@ function App() {
 
   const statusMessage = useMemo(() => {
     if (winner === 'draw') return 'Ничья — поле заполнено'
-    if (winner) return `Победил игрок ${winner}`
-    return `Ходит игрок ${currentPlayer}`
+    if (winner) return `Победа: ${winner}`
+    return `Ход игрока ${currentPlayer}`
   }, [currentPlayer, winner])
 
   const helperMessage = winner
-    ? 'Начните новую партию, чтобы сыграть ещё раз.'
-    : 'Выбирайте любую свободную клетку и следите за линиями соперника.'
+    ? 'Можно начать новую партию, чтобы попробовать другую стратегию.'
+    : 'Нажмите на пустую клетку, чтобы поставить свой символ.'
 
   const resetBoard = () => {
-    setBoard(emptyBoard)
+    setBoard(createEmptyBoard())
     setCurrentPlayer('X')
     setWinner(null)
   }
@@ -181,22 +42,22 @@ function App() {
   const handleCellClick = (index: number) => {
     if (winner || board[index]) return
 
-    setBoard((prev) => {
-      if (prev[index]) return prev
+    setBoard((prevBoard) => {
+      if (prevBoard[index]) return prevBoard
 
-      const updated = [...prev]
-      updated[index] = currentPlayer
+      const updatedBoard = [...prevBoard]
+      updatedBoard[index] = currentPlayer
 
-      const currentWinner = findWinner(updated)
+      const currentWinner = findWinner(updatedBoard)
       if (currentWinner) {
         setWinner(currentWinner)
-      } else if (isDraw(updated)) {
+      } else if (isDraw(updatedBoard)) {
         setWinner('draw')
       } else {
         setCurrentPlayer(currentPlayer === 'X' ? 'O' : 'X')
       }
 
-      return updated
+      return updatedBoard
     })
   }
 
@@ -209,11 +70,11 @@ function App() {
     <div className="app-shell">
       <header className="hero">
         <div className="hero__text">
-          <p className="pill">Локальная партия</p>
+          <p className="pill">Мини-игра на перемене</p>
           <h1>Крестики-нолики</h1>
           <p className="muted">
-            Мини-игра для двух игроков на одном устройстве. Включите мозг, стройте линии,
-            блокируйте соперника и ловите момент для победы.
+            Небольшая практика React и TypeScript. Ходы делаются по очереди, кто первым соберет
+            линию из трех символов — победил. Если поле заполнится, будет ничья.
           </p>
           <div className="hero__actions">
             <button className="primary-button" onClick={handleStart}>
@@ -227,47 +88,56 @@ function App() {
         <div className="hero__card">
           <div className="hero-board" aria-hidden="true">
             {['X', '', 'O', '', 'X', '', 'O', '', ''].map((cell, idx) => (
-              <span key={idx} className={`hero-cell ${cell === 'X' ? 'hero-cell--x' : ''} ${cell === 'O' ? 'hero-cell--o' : ''}`}>
+              <span
+                key={idx}
+                className={`hero-cell ${cell === 'X' ? 'hero-cell--x' : ''} ${
+                  cell === 'O' ? 'hero-cell--o' : ''
+                }`}
+              >
                 {cell}
               </span>
             ))}
           </div>
-          <p className="muted small">Пример хода: X может выиграть по диагонали.</p>
+          <p className="muted small">Подсказка: X ходит первым, O отвечает на следующий ход.</p>
         </div>
       </header>
 
       {view === 'menu' ? (
         <section className="menu-grid">
           <div className="card">
-            <h2>О режиме</h2>
+            <h2>Зачем эта страница</h2>
             <p className="muted">
-              Играйте вдвоём за одним устройством: лаконичная сетка, подсветка победы и быстрый рестарт партии.
+              Простая игра, чтобы разобраться с состояниями, пропсами и хуками. Здесь есть старт,
+              сброс и всплывающие окна с подсказками.
             </p>
             <ul className="feature-list">
-              <li>Подсветка выигрышной линии для мгновенного результата.</li>
-              <li>Мгновенный рестарт для серии быстрых дуэлей.</li>
-              <li>Адаптивная сетка: удобно на телефоне и ноутбуке.</li>
+              <li>Отдельные компоненты доски и модальных окон, чтобы код было легче читать.</li>
+              <li>Чистая типизация игроков и клеток, чтобы не запутаться в состояниях.</li>
+              <li>Подсказки на русском помогают следить за ходом партии.</li>
             </ul>
             <div className="card__actions">
               <button className="primary-button" onClick={handleStart}>
-                Играть сейчас
+                Запустить партию
               </button>
               <button className="ghost-button" onClick={() => setShowRules(true)}>
-                Читать правила
+                Прочитать правила
               </button>
             </div>
           </div>
           <div className="card secondary">
-            <h3>Готовы к дуэли?</h3>
-            <p className="muted">Выберите, кто ставит X и кто играет за O. Первый ход всегда за X.</p>
+            <h3>Кто ходит первым?</h3>
+            <p className="muted">
+              По умолчанию первым ходит X, потом игроки чередуются. Можно договориться и поменяться
+              местами в начале партии.
+            </p>
             <div className="badge-grid">
               <div className="badge-card">
                 <span className="pill pill--x">X</span>
-                <p>Атакуйте и ловите диагонали.</p>
+                <p>Стартует игру и ставит крестики.</p>
               </div>
               <div className="badge-card">
                 <span className="pill pill--o">O</span>
-                <p>Блокируйте ходы и стройте свои линии.</p>
+                <p>Ходит вторым и старается закрыть линии соперника.</p>
               </div>
             </div>
           </div>
@@ -276,7 +146,7 @@ function App() {
         <section className="game-card">
           <div className="game-header">
             <div>
-              <p className="muted small">Статус партии</p>
+              <p className="muted small">Текущая партия</p>
               <h2>{statusMessage}</h2>
               <p className="muted">{helperMessage}</p>
             </div>
@@ -285,37 +155,21 @@ function App() {
                 В меню
               </button>
               <button className="primary-button" onClick={resetBoard}>
-                Новая партия
+                Очистить поле
               </button>
             </div>
           </div>
 
           <div className="players">
             <span className={`pill pill--x ${currentPlayer === 'X' && !winner ? 'pill--active' : ''}`}>
-              Ход X
+              Игрок X
             </span>
             <span className={`pill pill--o ${currentPlayer === 'O' && !winner ? 'pill--active' : ''}`}>
-              Ход O
+              Игрок O
             </span>
           </div>
 
-          <div className="board" role="grid" aria-label="Игровое поле 3 на 3">
-            {board.map((cell, index) => {
-              const isWinning = winningLine?.includes(index)
-              return (
-                <button
-                  key={index}
-                  className={`cell ${cell ? 'cell--filled' : ''} ${cell === 'X' ? 'cell--x' : ''} ${
-                    cell === 'O' ? 'cell--o' : ''
-                  } ${isWinning ? 'cell--win' : ''}`}
-                  onClick={() => handleCellClick(index)}
-                  aria-label={`Клетка ${index + 1}`}
-                >
-                  {cell}
-                </button>
-              )
-            })}
-          </div>
+          <GameBoard board={board} winningLine={winningLine} onCellClick={handleCellClick} />
         </section>
       )}
 
